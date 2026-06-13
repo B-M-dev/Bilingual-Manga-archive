@@ -1,0 +1,90 @@
+{% load static %}{% include "bm/_easter_egg.html" %}
+<!DOCTYPE html>
+<html lang="en">
+{% load bm_extras %}
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="icon" type="image/png" href="{% static 'bm/favicon.png' %}" />
+    <link rel="stylesheet" href="{% static 'bm/site.css' %}" />
+    <title>{% block title %}{{ title_tag|default:"Bilingual Manga" }}{% endblock %}</title>
+    {{ inhtml.head|safe }}
+    {{ inhtml.metades|safe }}
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {{ inhtml.tracker|safe }}
+    {{ inhtml|get_item:"ad-sp"|safe }}
+
+    <!-- Search overlay (Search.svelte + SearchLoader.svelte) -->
+    <div id="backdrop" style="display:none;">
+        <div id="search-box">
+            <label><input id="search-input" placeholder="Search" autocomplete="off"></label>
+            <div id="search-output"></div>
+        </div>
+    </div>
+
+    <!-- Header (Header.svelte .topnav) -->
+    <div class="topnav">
+        <a href="/" id="logoimg" class="logoa"><img src="{% static 'bm/L.png' %}" onerror="this.onerror=null;this.src='{% static 'bm/logo.svg' %}'" alt="logo" style="max-height:50px"></a>
+        <div class="options">
+            <button id="search-btn" title="Search"><img src="{% static 'bm/search.svg' %}" alt="search" style="max-width:90%"></button>
+            <a href="https://twitter.com/BilingualManga" target="_top" rel="noopener noreferrer"><img src="{% static 'bm/twitter.svg' %}" alt="twitter" style="max-height:20px"></a>
+            <a href="/about"><img src="{% static 'bm/info.svg' %}" alt="about" style="max-height:20px"></a>
+            <a href="/advanced"><img src="{% static 'bm/advsearch.svg' %}" alt="advanced search" style="max-height:20px"></a>
+        </div>
+    </div>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <script id="search-data" type="application/json">{{ search_json|default:"[]"|safe }}</script>
+    <script>
+    (function () {
+        var INDEX = [];
+        try { INDEX = JSON.parse(document.getElementById('search-data').textContent || '[]'); } catch (e) {}
+        var backdrop = document.getElementById('backdrop');
+        var input = document.getElementById('search-input');
+        var output = document.getElementById('search-output');
+
+        document.getElementById('search-btn').addEventListener('click', function () {
+            backdrop.style.display = 'block';
+            input.value = ''; output.innerHTML = '';
+            setTimeout(function () { input.focus(); }, 0);
+        });
+        backdrop.addEventListener('click', function (e) {
+            if (e.target.id === 'backdrop') backdrop.style.display = 'none';
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') backdrop.style.display = 'none';
+        });
+
+        function esc(s){ return (s||'').replace(/[&<>"]/g, function(c){
+            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+        function render(val) {
+            val = (val || '').toLowerCase();
+            if (!val) { output.innerHTML = ''; return; }
+            var res = [];
+            for (var i = 0; i < INDEX.length && res.length < 60; i++) {
+                if (INDEX[i].h.indexOf(val) !== -1) res.push(INDEX[i]);
+            }
+            if (!res.length) {
+                output.innerHTML = '<div id="search_notfound">Manga Not Found</div>';
+                return;
+            }
+            var html = '<h3 id="B_title">Manga</h3><div id="search_inbox">';
+            res.forEach(function (m) {
+                html += '<a class="search_results" href="/manga/' + encodeURIComponent(m.enid) + '?lang=en">' + esc(m.en) + '</a>';
+                html += '<a class="search_results" href="/manga/' + encodeURIComponent(m.enid) + '?lang=jp">' + esc(m.jp) + '</a>';
+            });
+            html += '</div>';
+            output.innerHTML = html;
+        }
+        input.addEventListener('input', function () { render(input.value); });
+    })();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,13 @@
+{% extends "bm/base.html" %}
+{% block title %}About - Bilingual Manga{% endblock %}
+{% block content %}
+<div style="text-align:left;margin:20px 5vw;max-width:90vw;line-height:1.6;">
+  {% if inhtml.about %}{{ inhtml.about|safe }}{% else %}
+  <h2>About</h2>
+  <p>A resource for learning Japanese through manga, showing the English
+     translation (ENG TL) alongside the original Japanese (JP RAW).</p>
+  <p>This is a Django port of the original SvelteKit + Express
+     <em>Bilingual_Manga-home</em> source.</p>
+  {% endif %}
+</div>
+{% endblock %}

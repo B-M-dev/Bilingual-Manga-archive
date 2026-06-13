@@ -1,0 +1,474 @@
+{% extends "bm/base.html" %}
+{% block title %}{{ title_tag }}{% endblock %}
+
+{% block head %}
+<style>
+  /* ---- reader (Reader.svelte) ---- */
+  #reader { margin:auto; text-align:center; }
+  #img_store { width:95vw; margin:auto; position:relative; cursor:pointer; }
+  #twoxholder { display:flex; justify-content:center; margin:auto; max-width:95vw; }
+  #img_store img.page-img { max-width:95vw; max-height:100vh; display:block; margin:auto; }
+  #twoxholder span { position:relative; display:inline-block; }
+  #twoxholder.spread img.page-img { max-width:47vw; }
+  #img_store.no-fit img.page-img { max-height:none; }
+
+  /* ---- OCR overlay (Ocr.svelte) ----
+     Each .ocrtext box is always present (marks a text region). Text lines
+     default to hidden and appear on hover, OR always when "Show" (ocron) is on.
+     Hovering a box reveals its text and makes it selectable. */
+  .ocrwrap { position:absolute; top:0; left:0; width:100%; height:100%; }
+  .ocrtext {
+    position:absolute; box-sizing:border-box; display:block;
+    white-space:nowrap; cursor:auto; color:black;
+  }
+  #img_store:not(.ocr-noborder) .ocrtext { border:solid 2px #41FF00; }
+  .ocrtext p {
+    margin:0; background-color:white; text-align:center; vertical-align:top;
+    white-space:nowrap; letter-spacing:0.1em; line-height:1.1em; display:none;
+  }
+  .ocrtext:hover p { display:table; }
+  #img_store.ocr-on .ocrtext p { display:table; }
+  #img_store.ocr-off .ocrtext { display:none; }
+
+  /* ---- dashboard (Dashboard.svelte) ---- */
+  #dash { margin-top:10px; }
+  #slider { margin:auto; text-align:center; width:95vw; }
+  #slider .row { margin:6px 0; display:flex; flex-wrap:wrap; gap:10px;
+                 justify-content:center; align-items:center; }
+  #r-opt { display:block; margin-bottom:6px; }
+  #langb { z-index:999; }
+  #langb button {
+    background-color:rgba(130,231,135,.6); border:1px black solid;
+    border-radius:5px; padding:5px; cursor:pointer; min-height:30px;
+  }
+  #langb button:hover { background-color:rgba(130,231,135,.4); }
+  #slider select { max-width:60vw; }
+  .side { margin:6px 1vw; padding:6px; border-radius:6px; }
+  .side.active { background-color:rgba(255,255,255,.3); }
+  .side .navbtn { background:#444; color:whitesmoke; border:0; border-radius:5px;
+                  padding:6px 10px; cursor:pointer; }
+  input[type=range] { width:90%; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="reader-topbar" style="display:flex;align-items:center;gap:12px;justify-content:center;margin:10px 5vw;">
+  <a class="chbtna" href="{{ request.path }}">&#8592; Chapters</a>
+  <span id="reader-title" style="font-weight:bold;font-size:1.1rem;"></span>
+</div>
+
+<div id="reader">
+  <div id="img_store" class="">
+    <div id="twoxholder">
+      <span id="slot-b"><img class="page-img" id="ch-i1" alt="" style="display:none">
+        <div class="ocrwrap" id="ocr-b"></div></span>
+      <span id="slot-a"><img class="page-img" id="ch-i" alt="page">
+        <div class="ocrwrap" id="ocr-a"></div></span>
+    </div>
+  </div>
+
+  <div id="dash">
+    <div id="slider">
+      <div id="r-opt">
+        <span id="langb">
+          <button id="btn-auto" title="Auto-match (o)">AX</button>
+          <button id="btn-lang" title="Switch language (l)" style="height:45px;width:45px;"></button>
+          <button id="btn-updown" title="Dock dashboard (m)">M</button>
+        </span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="cb-float"> Float buttons</label>
+        <label><input type="checkbox" id="cb-fit" checked> Fit-screen</label>
+        <label><input type="checkbox" id="cb-auto2" checked> Auto</label>
+        <label><input type="checkbox" id="cb-nomouse"> No-click</label>
+      </div>
+      <div class="row">
+        OCR:
+        <label><input type="checkbox" id="cb-ocrnoborder"> No-Border</label>
+        <label><input type="checkbox" id="cb-ocrshow"> Show</label>
+        <label><input type="checkbox" id="cb-ocroff"> Off</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="cb-check"> chapter drag</label>
+        <label><input type="checkbox" id="cb-reverse"> reverse page</label>
+      </div>
+
+      <div class="side" id="side-jp">
+        <div class="row">
+          <button class="navbtn" id="jp-prevch">&#10094;&#10094;&#10094;</button>
+          <button class="navbtn" id="jp-nextch">&#10095;&#10095;&#10095;</button>
+          <span>JP</span>
+          <select id="jp-vol"></select>
+          <select id="jp-ch"></select>
+          <span id="jp-count"></span>
+          <label><input type="checkbox" id="cb-checkjp"> 2x</label>
+          <label><input type="checkbox" id="cb-pausejp"> Pause</label>
+        </div>
+        <input type="range" id="jp-slider" min="0" value="0">
+      </div>
+
+      <div class="side" id="side-en">
+        <div class="row">
+          <button class="navbtn" id="en-prevch">&#10094;&#10094;&#10094;</button>
+          <button class="navbtn" id="en-nextch">&#10095;&#10095;&#10095;</button>
+          <span>ENG</span>
+          <select id="en-vol"></select>
+          <select id="en-ch"></select>
+          <span id="en-count"></span>
+          <label><input type="checkbox" id="cb-checken"> 2x</label>
+          <label><input type="checkbox" id="cb-pauseen"> Pause</label>
+        </div>
+        <input type="range" id="en-slider" min="0" value="0">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="reader-data" type="application/json">{{ reader_json|safe }}</script>
+<script id="reader-initial" type="application/json">{{ initial_json|safe }}</script>
+<script>
+(function () {
+  "use strict";
+  const DATA = JSON.parse(document.getElementById('reader-data').textContent);
+  const INIT = JSON.parse(document.getElementById('reader-initial').textContent);
+  const TITLES = { en: "{{ entit|escapejs }}", jp: "{{ jptit|escapejs }}" };
+
+  const S = {
+    lang: INIT.lang === 'jp' ? 'JP' : 'ENG',
+    chen: INIT.chen|0, chjp: INIT.chjp|0, enp: INIT.enp|0, jpp: INIT.jpp|0,
+    fit: true, auto: true, nomouse: false, chfl: false, dock: false,
+    ocrShow: false, ocrNoBorder: false, ocrOff: false,
+    reverse: false,
+    check: false, checken: false, checkjp: false,
+    pauseen: false, pausejp: false,
+  };
+  const ocrCache = {};
+
+  const $ = id => document.getElementById(id);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const curSide = () => S.lang === 'JP' ? 'jp' : 'en';
+  const chapters = side => DATA[side].chapters;
+  const chIndex = side => side === 'jp' ? S.chjp : S.chen;
+  const setCh = (side, v) => { if (side === 'jp') S.chjp = v; else S.chen = v; };
+  const pIndex = side => side === 'jp' ? S.jpp : S.enp;
+  const setP = (side, v) => { if (side === 'jp') S.jpp = v; else S.enp = v; };
+  const imagesOf = side => (chapters(side)[chIndex(side)]) || [];
+
+  function loadPrefs(){
+    const lb = (k, d) => { const v = localStorage.getItem(k); return v==null ? d : v==='true'; };
+    const sb = (k, d) => { const v = sessionStorage.getItem(k); return v==null ? d : v==='true'; };
+    S.fit = lb('fitscreen', true);
+    S.nomouse = lb('nomouse', false);
+    S.chfl = lb('chfl', false);
+    S.ocrNoBorder = lb('ocrbor', false);
+    S.ocrShow = lb('ocron', false);
+    S.ocrOff = lb('ocroff', false);
+    S.check = lb('check', false);
+    S.reverse = lb('checkpage', false);
+    S.auto = sb('automatch', true);
+    S.checken = sb('checken', false);
+    S.checkjp = sb('checkjp', false);
+    S.pauseen = sb('pauseen', false);
+    S.pausejp = sb('pausejp', false);
+  }
+  function savePrefs(){
+    localStorage.setItem('fitscreen', S.fit);
+    localStorage.setItem('nomouse', S.nomouse);
+    localStorage.setItem('chfl', S.chfl);
+    localStorage.setItem('ocrbor', S.ocrNoBorder);
+    localStorage.setItem('ocron', S.ocrShow);
+    localStorage.setItem('ocroff', S.ocrOff);
+    localStorage.setItem('check', S.check);
+    localStorage.setItem('checkpage', S.reverse);
+    sessionStorage.setItem('automatch', S.auto);
+    sessionStorage.setItem('checken', S.checken);
+    sessionStorage.setItem('checkjp', S.checkjp);
+    sessionStorage.setItem('pauseen', S.pauseen);
+    sessionStorage.setItem('pausejp', S.pausejp);
+  }
+
+  function syncURL(){
+    const u = new URL(window.location.href);
+    u.searchParams.set('lang', curSide());
+    u.searchParams.set('chen', S.chen);
+    u.searchParams.set('chjp', S.chjp);
+    u.searchParams.set('enp', S.enp);
+    u.searchParams.set('jpp', S.jpp);
+    history.replaceState({name:'BM'}, '', u.pathname + '?' + u.searchParams.toString() + '#img_store');
+  }
+
+  function imgMatcher(){
+    if (!S.auto) return;
+    const idEn = DATA.img_data.en || {}, idJp = DATA.img_data.jp || {};
+    if (S.lang === 'JP') {
+      const k = S.chjp + '_' + S.jpp;
+      if (k in idJp) { const v = String(idJp[k]).split('.')[0].split('_');
+        S.chen = parseInt(v[0],10)||0; S.enp = parseInt(v[1],10)||0; }
+    } else {
+      const k = S.chen + '_' + S.enp;
+      if (k in idEn) { const v = String(idEn[k]).split('.')[0].split('_');
+        S.chjp = parseInt(v[0],10)||0; S.jpp = parseInt(v[1],10)||0; }
+    }
+  }
+
+  async function loadOcr(cid){
+    if (!cid) return {};
+    if (cid in ocrCache) return ocrCache[cid];
+    try { const r = await fetch('/ocr/' + encodeURIComponent(cid) + '.json');
+      ocrCache[cid] = r.ok ? await r.json() : {}; }
+    catch (e) { ocrCache[cid] = {}; }
+    return ocrCache[cid];
+  }
+  function pageKey(src){
+    let n = (src||'').split('/').pop();
+    const d = n.lastIndexOf('.'); if (d !== -1) n = n.substring(0, d);
+    try { n = decodeURIComponent(n); } catch(e){}
+    return n;
+  }
+  function renderOcr(wrapEl, imgEl, entries){
+    wrapEl.innerHTML = '';
+    if (!entries || !entries.length) return;
+    const rw = imgEl.clientWidth, rh = imgEl.clientHeight;
+    if (!rw || !rh) return;
+    entries.forEach(oc => {
+      if (!oc.img_w || !oc.img_h) return;
+      const ratioW = rw / oc.img_w, ratioH = rh / oc.img_h;
+      const box = document.createElement('div');
+      box.className = 'ocrtext';
+      box.style.top = (oc.top*ratioH)+'px';
+      box.style.left = (oc.left*ratioW)+'px';
+      box.style.width = (oc.width*ratioW)+'px';
+      box.style.height = (oc.height*ratioH)+'px';
+      box.style.fontSize = ((oc['font-size']||12)*ratioW)+'px';
+      if (oc['writing-mode']) box.style.writingMode = oc['writing-mode'];
+      box.style.zIndex = String(1000 - (oc['font-size']||0));
+      (oc.lines||[]).forEach(line => {
+        const p = document.createElement('p'); p.textContent = line; box.appendChild(p);
+      });
+      wrapEl.appendChild(box);
+    });
+  }
+  async function drawOcrFor(imgEl, wrapEl){
+    if (S.ocrOff) { wrapEl.innerHTML=''; return; }
+    const side = curSide();
+    const cid = (DATA[side].ocr || [])[chIndex(side)];
+    const ocr = await loadOcr(cid);
+    const draw = () => renderOcr(wrapEl, imgEl, ocr[pageKey(imgEl.getAttribute('src')||'')]);
+    if (imgEl.complete && imgEl.clientWidth) draw();
+    else imgEl.addEventListener('load', draw, { once:true });
+  }
+
+  function nextChapter(side){
+    if (chIndex(side) < chapters(side).length - 1){ setCh(side, chIndex(side)+1); setP(side,0); return true; }
+    return false;
+  }
+  function prevChapter(side){
+    if (chIndex(side) > 0){ setCh(side, chIndex(side)-1);
+      const len = (chapters(side)[chIndex(side)]||[]).length; setP(side, Math.max(0,len-1)); return true; }
+    return false;
+  }
+
+  // Move ONE side's page. If allowChapter is false, stop at the chapter
+  // boundary instead of rolling to the next/prev chapter (used by chapter-drag
+  // for the dormant language so its chapter never changes).
+  function stepSide(side, forward, step, allowChapter){
+    const imgs = (chapters(side)[chIndex(side)]) || [];
+    const last = imgs.length - 1;
+    const p = pIndex(side);
+    if (forward){
+      if (p >= last){ if (allowChapter) nextChapter(side); /* else stay */ }
+      else setP(side, Math.min(p + step, last));
+    } else {
+      if (p <= 0){ if (allowChapter) prevChapter(side); /* else stay */ }
+      else setP(side, Math.max(p - step, 0));
+    }
+  }
+
+  function incdec(forward){
+    const step = isSpread() ? 2 : 1;
+    const active = curSide();
+    const dormant = active === 'jp' ? 'en' : 'jp';
+    const activePaused = active === 'jp' ? S.pausejp : S.pauseen;
+    const dormantPaused = dormant === 'jp' ? S.pausejp : S.pauseen;
+
+    // Active language always advances (and may change its own chapter), unless
+    // paused.
+    if (!activePaused) stepSide(active, forward, step, true);
+
+    if (S.auto){
+      // Auto-match ON: the dormant language is positioned to match the active
+      // page via img_data (this is what keeps them in sync on every click, not
+      // just after dragging the slider). It can land on any page incl. the
+      // last page of a chapter.
+      imgMatcher();
+    } else if (!dormantPaused){
+      // Auto-match OFF: the dormant language advances on its own, stopping at
+      // its chapter boundary unless chapter-drag is on.
+      stepSide(dormant, forward, step, S.check);
+    }
+    render(); syncURL();
+  }
+
+  function render(){
+    const side = curSide();
+    const imgs = imagesOf(side);
+    const p = clamp(pIndex(side), 0, Math.max(0, imgs.length-1));
+    setP(side, p);
+
+    const store = $('img_store');
+    store.classList.toggle('no-fit', !S.fit);
+    store.classList.toggle('ocr-on', S.ocrShow && !S.ocrOff);
+    store.classList.toggle('ocr-off', S.ocrOff);
+    store.classList.toggle('ocr-noborder', S.ocrNoBorder);
+
+    const spread = isSpread();
+    const holder = $('twoxholder');
+    holder.classList.toggle('spread', spread);
+
+    const imgA = $('ch-i'), imgB = $('ch-i1');
+
+    if (spread && p > 0){
+      // Pair is (p-1, p). Normal order shows p-1 on the left, p on the right;
+      // reversed shows p on the left, p-1 on the right. The current page (p) is
+      // always shown; its partner is the previous page (p-1).
+      $('slot-b').style.display = '';
+      imgB.style.display = '';
+      imgA.src = imgs[p] || '/static/bm/loader.svg';
+      imgB.src = imgs[p-1] || '';
+      // slot-b holds ch-i1 (=p-1), slot-a holds ch-i (=p). DOM order is
+      // [slot-b, slot-a] = [p-1, p] (normal). Reverse flips to [p, p-1].
+      holder.style.flexDirection = S.reverse ? 'row-reverse' : 'row';
+      drawOcrFor(imgA, $('ocr-a'));
+      drawOcrFor(imgB, $('ocr-b'));
+    } else {
+      $('slot-b').style.display = 'none';
+      imgB.style.display = 'none';
+      $('ocr-b').innerHTML = '';
+      imgA.src = imgs[p] || '/static/bm/loader.svg';
+      drawOcrFor(imgA, $('ocr-a'));
+    }
+
+    renderTitle();
+    renderDash();
+  }
+
+  // spread is active when the current language's 2x box is checked
+  function isSpread(){
+    return curSide() === 'jp' ? S.checkjp : S.checken;
+  }
+
+  function renderTitle(){
+    const side = curSide();
+    const names = DATA[side].names || [];
+    const chName = names[chIndex(side)] || '';
+    $('reader-title').textContent = (TITLES[side] || TITLES.en || '') + (chName ? '  \u2014  ' + chName : '');
+    document.title = (TITLES.en || 'Bilingual Manga') + ' - Bilingual Manga';
+    $('btn-lang').textContent = (side === 'jp' ? 'EN' : 'JP');
+    $('btn-auto').textContent = S.auto ? 'AX' : 'AO';
+    $('btn-updown').textContent = S.dock ? 'W' : 'M';
+  }
+
+  function fillSelect(sel, items, value){
+    sel.innerHTML = '';
+    items.forEach((label, idx) => {
+      const o = document.createElement('option');
+      o.value = idx; o.textContent = label; if (idx === value) o.selected = true;
+      sel.appendChild(o);
+    });
+  }
+  function volumeFor(side, chIdx){
+    const vols = DATA[side].volumes || [];
+    for (let k=0;k<vols.length;k++){ if (vols[k].s<=chIdx && vols[k].e>=chIdx) return k; }
+    return 0;
+  }
+  function renderDash(){
+    $('side-jp').classList.toggle('active', S.lang==='JP');
+    $('side-en').classList.toggle('active', S.lang==='ENG');
+    const enImgs = (chapters('en')[S.chen]||[]);
+    const jpImgs = (chapters('jp')[S.chjp]||[]);
+    $('en-count').textContent = S.enp + '/' + Math.max(0, enImgs.length-1);
+    $('jp-count').textContent = S.jpp + '/' + Math.max(0, jpImgs.length-1);
+    const enS = $('en-slider'); enS.max = Math.max(0, enImgs.length-1); enS.value = S.enp;
+    const jpS = $('jp-slider'); jpS.max = Math.max(0, jpImgs.length-1); jpS.value = S.jpp;
+    fillSelect($('en-ch'), DATA.en.names, S.chen);
+    fillSelect($('jp-ch'), DATA.jp.names, S.chjp);
+    fillSelect($('en-vol'), (DATA.en.volumes||[]).map(v=>v.name), volumeFor('en', S.chen));
+    fillSelect($('jp-vol'), (DATA.jp.volumes||[]).map(v=>v.name), volumeFor('jp', S.chjp));
+    $('cb-fit').checked = S.fit; $('cb-auto2').checked = S.auto;
+    $('cb-nomouse').checked = S.nomouse; $('cb-float').checked = S.chfl;
+    $('cb-ocrnoborder').checked = S.ocrNoBorder; $('cb-ocrshow').checked = S.ocrShow;
+    $('cb-ocroff').checked = S.ocrOff; $('cb-check').checked = S.check;
+    $('cb-reverse').checked = S.reverse;
+    $('cb-checken').checked = S.checken; $('cb-checkjp').checked = S.checkjp;
+    $('cb-pauseen').checked = S.pauseen; $('cb-pausejp').checked = S.pausejp;
+  }
+
+  // Float buttons (chfl): float ONLY the #langb button group to the right side
+  // at mid-height, matching Dashboard.svelte's flt().
+  function applyFloat(){
+    const langb = $('langb');
+    if (S.chfl) langb.style.cssText = 'position:fixed;top:50vh;right:3vw;z-index:999;';
+    else langb.style.cssText = 'position:static;';
+  }
+  // Dock (M/W up-down button): dock the whole dashboard to the bottom.
+  function applyDock(){
+    const dash = $('dash');
+    if (S.dock) dash.style.cssText = 'position:fixed;bottom:1px;right:2.5vw;left:2.5vw;z-index:999;background-color:rgba(0,0,0,0.6);';
+    else dash.style.cssText = 'position:static;';
+  }
+
+  $('img_store').addEventListener('click', e => {
+    if (S.nomouse) return;
+    if (e.target.closest('.ocrtext')) return;
+    const center = $('img_store').offsetWidth / 2;
+    incdec(e.clientX > center);
+  });
+  window.addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowRight') incdec(true);
+    else if (k === 'ArrowLeft') incdec(false);
+    else if (k === 'l') changeLang();
+    else if (k === 'm') { S.dock = !S.dock; applyDock(); renderTitle(); }
+    else if (k === 'o') { S.auto = !S.auto; renderTitle(); renderDash(); savePrefs(); }
+  });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+
+  function changeLang(){ S.lang = S.lang === 'JP' ? 'ENG' : 'JP'; imgMatcher(); render(); syncURL(); }
+  $('btn-lang').addEventListener('click', changeLang);
+  $('btn-auto').addEventListener('click', ()=>{ S.auto=!S.auto; renderTitle(); renderDash(); savePrefs(); });
+  $('btn-updown').addEventListener('click', ()=>{ S.dock=!S.dock; applyDock(); renderTitle(); });
+
+  function bind(id, key, after){
+    $(id).addEventListener('change', e => { S[key] = e.target.checked; savePrefs(); if (after) after(); render(); });
+  }
+  bind('cb-fit','fit'); bind('cb-auto2','auto'); bind('cb-nomouse','nomouse');
+  $('cb-float').addEventListener('change', e=>{ S.chfl=e.target.checked; applyFloat(); savePrefs(); });
+  bind('cb-ocrnoborder','ocrNoBorder'); bind('cb-ocrshow','ocrShow'); bind('cb-ocroff','ocrOff');
+  bind('cb-check','check'); bind('cb-reverse','reverse');
+  bind('cb-checken','checken'); bind('cb-checkjp','checkjp');
+  bind('cb-pauseen','pauseen'); bind('cb-pausejp','pausejp');
+
+  $('en-nextch').addEventListener('click', ()=>{ if(nextChapter('en')){ S.lang='ENG'; render(); syncURL(); }});
+  $('en-prevch').addEventListener('click', ()=>{ if(prevChapter('en')){ S.lang='ENG'; render(); syncURL(); }});
+  $('jp-nextch').addEventListener('click', ()=>{ if(nextChapter('jp')){ S.lang='JP'; render(); syncURL(); }});
+  $('jp-prevch').addEventListener('click', ()=>{ if(prevChapter('jp')){ S.lang='JP'; render(); syncURL(); }});
+
+  $('en-ch').addEventListener('change', e=>{ S.chen=+e.target.value; S.enp=0; S.lang='ENG'; imgMatcher(); render(); syncURL(); });
+  $('jp-ch').addEventListener('change', e=>{ S.chjp=+e.target.value; S.jpp=0; S.lang='JP'; imgMatcher(); render(); syncURL(); });
+  $('en-vol').addEventListener('change', e=>{ const v=DATA.en.volumes[+e.target.value]; if(v){ S.chen=v.s; S.enp=0; S.lang='ENG'; imgMatcher(); render(); syncURL(); }});
+  $('jp-vol').addEventListener('change', e=>{ const v=DATA.jp.volumes[+e.target.value]; if(v){ S.chjp=v.s; S.jpp=0; S.lang='JP'; imgMatcher(); render(); syncURL(); }});
+
+  $('en-slider').addEventListener('input', e=>{ S.enp=+e.target.value; S.lang='ENG'; imgMatcher(); render(); syncURL(); });
+  $('jp-slider').addEventListener('input', e=>{ S.jpp=+e.target.value; S.lang='JP'; imgMatcher(); render(); syncURL(); });
+
+  loadPrefs();
+  S.chen = clamp(S.chen, 0, Math.max(0, chapters('en').length-1));
+  S.chjp = clamp(S.chjp, 0, Math.max(0, chapters('jp').length-1));
+  applyDock();
+  applyFloat();
+  imgMatcher();
+  render();
+  syncURL();
+})();
+</script>
+{% endblock %}

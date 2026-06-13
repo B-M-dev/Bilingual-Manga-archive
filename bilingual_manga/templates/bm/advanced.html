@@ -1,0 +1,13 @@
+{% extends "bm/base.html" %}
+{% block title %}Advanced Search - Bilingual Manga{% endblock %}
+
+{% block content %}
+<div class="adv">
+    <div class="head">
+        {% if prev_group %}<button onclick="location.href='/advanced?fd={{ prev_group }}'">-</button>{% endif %}
+        {{ group.label }}
+        {% if next_group %}<button onclick="location.href='/advanced?fd={{ next_group }}'">+</button>{% endif %}
+    </div>
+    {% for entry in entries %}<a href="/{{ group.base }}/{{ entry.slug }}">{{ entry.label }}</a>{% endfor %}
+</div>
+{% endblock %}

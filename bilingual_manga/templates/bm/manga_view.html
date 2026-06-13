@@ -1,0 +1,91 @@
+{% extends "bm/base.html" %}
+{% block title %}{{ title_tag }}{% endblock %}
+
+{% block content %}
+{% if lang_code == "jp" %}
+    {% with cover=cover_jp display_title=jptit %}
+    <div id="mainimagec" style="background:url('/covers/{{ cover }}') no-repeat;background-size:cover;background-position:center;">
+        <img src="/covers/{{ cover }}" alt="cover" id="mainimage" onerror="this.style.display='none'">
+        <div id="spreads"></div>
+        <div id="mainimagetitle">{{ display_title }}</div>
+    </div>
+    {% endwith %}
+{% else %}
+    <div id="mainimagec" style="background:url('/covers/{{ cover_en }}') no-repeat;background-size:cover;background-position:center;">
+        <img src="/covers/{{ cover_en }}" alt="cover" id="mainimage" onerror="this.style.display='none'">
+        <div id="spreads"></div>
+        <div id="mainimagetitle">{{ entit }}</div>
+    </div>
+{% endif %}
+
+<!-- MangaMeta -->
+<div id="metac">
+    <b style="font-size:1.1rem;">Alternative Titles</b>
+    <div class="metaesearch" style="margin:0;padding:5px;">{{ search_text }}</div>
+
+    <b style="font-size:1.1rem;">{% if genres|length > 1 %}Genres{% else %}Genre{% endif %}</b>
+    <div class="metae">{% for g in genres %}<a href="/manga-genre/{{ g }}">{{ g }}</a>{% endfor %}</div>
+
+    <b style="font-size:1.1rem;">{% if authors|length > 1 %}Authors{% else %}Author{% endif %}</b>
+    <div class="metae">{% for a in authors %}<a href="/manga-author/{{ a }}">{{ a }}</a>{% endfor %}</div>
+
+    <b style="font-size:1.1rem;">{% if artists|length > 1 %}Artists{% else %}Artist{% endif %}</b>
+    <div class="metae">{% for a in artists %}<a href="/manga-artist/{{ a }}">{{ a }}</a>{% endfor %}</div>
+
+    <div style="display:flex;">
+        <div>
+            <b style="font-size:1.1rem;">Release</b>
+            <div class="metae"><a href="/manga-release/{{ release }}">{{ release }}</a></div>
+        </div>
+        <div style="margin-left:20px;">
+            <b style="font-size:1.1rem;">Status</b>
+            <div class="metae"><a href="/manga-status/{{ status }}">{{ status }}</a></div>
+        </div>
+    </div>
+
+    <div class="metaesyn" style="margin-top:10px;">{{ synopsis }}</div>
+</div>
+<button id="meta-toggle"><span style="font-size:0.8rem;">Show More</span></button>
+
+<!-- language switch (MangaView .chbtna) -->
+<div style="text-align:left;margin-left:5vw;">
+    <a class="chbtna" href="{{ base_path }}?lang={{ other_lang }}">{{ other_lang|upper }}</a>
+</div>
+
+<!-- MangaChSel: volumes -> chapters, links carry chen/chjp -->
+<div id="chlist">
+    {% for vol in vol_groups %}
+    <div class="volhead">
+        <button type="button" onclick="bmToggleVol({{ forloop.counter0 }}, this)">
+            {{ vol.name }}<span class="arrowch">{% if vol.open %}M{% else %}W{% endif %}</span>
+        </button>
+    </div>
+    <div id="vol{{ forloop.counter0 }}" {% if not vol.open %}style="display:none;"{% endif %}>
+        {% for ch in vol.chapters %}
+            {% if lang_code == "jp" %}
+            <a href="{{ base_path }}?lang=jp&chen=0&chjp={{ ch.index }}&enp=0&jpp=0#img_store"><div class="chsingle">{{ ch.name }}</div></a>
+            {% else %}
+            <a href="{{ base_path }}?lang=en&chen={{ ch.index }}&chjp=0&enp=0&jpp=0#img_store"><div class="chsingle">{{ ch.name }}</div></a>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function bmToggleVol(i, btn) {
+    var v = document.getElementById('vol' + i);
+    var arrow = btn.querySelector('.arrowch');
+    if (v.style.display === 'none') { v.style.display = 'block'; if (arrow) arrow.textContent = 'M'; }
+    else { v.style.display = 'none'; if (arrow) arrow.textContent = 'W'; }
+}
+document.getElementById('meta-toggle').addEventListener('click', function () {
+    var m = document.getElementById('metac');
+    var span = this.querySelector('span');
+    var expanded = m.classList.toggle('expanded');
+    span.textContent = expanded ? 'Show Less' : 'Show More';
+});
+</script>
+{% endblock %}

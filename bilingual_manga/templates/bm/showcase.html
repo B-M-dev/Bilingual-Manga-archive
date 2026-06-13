@@ -1,0 +1,59 @@
+{% extends "bm/base.html" %}
+{% block title %}{{ title_tag }}{% endblock %}
+
+{% block content %}
+<div class="lssel">
+    <a href="{{ base_path }}?page={{ page }}&ls=en">ENG TL</a>
+    <a href="{{ base_path }}?page={{ page }}&ls=jp">JP RAW</a>
+    <a href="{{ base_path }}?page=1&ls=all">ALL</a>
+</div>
+
+<div id="cardholderid" class="cardholder">
+    {% for manga in items %}
+        {% if ls == "en" %}
+            <span style="display:flex;"><span class="mangacardhover">
+                <a href="/manga/{{ manga.enid }}?lang=en" style="color:#f2f2f2;text-decoration:none;">
+                    <div class="mangacard" style="background-image:url('/covers/{{ manga.coveren }}');">
+                        <div class="mangacarddiv">{{ manga.entit }}</div>
+                    </div>
+                </a>
+            </span></span>
+        {% elif ls == "jp" %}
+            <span style="display:flex;"><span class="mangacardhover">
+                <a href="/manga/{{ manga.enid }}?lang=jp" style="color:#f2f2f2;text-decoration:none;">
+                    <div class="mangacard" style="background-image:url('/covers/{{ manga.coverjp }}');">
+                        <div class="mangacarddiv">{{ manga.jptit }}</div>
+                    </div>
+                </a>
+            </span></span>
+        {% else %}
+            <span style="display:flex;"><span class="mangacardhover">
+                <a href="/manga/{{ manga.enid }}?lang=en" style="color:#f2f2f2;text-decoration:none;">
+                    <div class="mangacard" style="background-image:url('/covers/{{ manga.coveren }}');">
+                        <div class="mangacarddiv">{{ manga.entit }}</div>
+                    </div>
+                </a>
+            </span></span>
+            <span style="display:flex;"><span class="mangacardhover">
+                <a href="/manga/{{ manga.enid }}?lang=jp" style="color:#f2f2f2;text-decoration:none;">
+                    <div class="mangacard" style="background-image:url('/covers/{{ manga.coverjp }}');">
+                        <div class="mangacarddiv">{{ manga.jptit }}</div>
+                    </div>
+                </a>
+            </span></span>
+        {% endif %}
+    {% empty %}
+        <div style="width:100%;margin-top:10vh;font-size:1.4rem;font-weight:bold;">No Manga Found</div>
+    {% endfor %}
+
+    {% if has_pagination %}
+    <div id="pagesnum">
+        {% if page != 1 %}<a href="{{ base_path }}?page=1&ls={{ ls }}">First</a>&nbsp;{% endif %}
+        {% if prev_page > 0 %}<a href="{{ base_path }}?page={{ prev_page }}&ls={{ ls }}">-</a>&nbsp;{% endif %}
+        {% for p in page_group %}<a href="{{ base_path }}?page={{ p }}&ls={{ ls }}">{{ p }}</a>&nbsp;{% endfor %}
+        {% if next_page <= num_pages %}<a href="{{ base_path }}?page={{ next_page }}&ls={{ ls }}">+</a>&nbsp;{% endif %}
+        {% if page != num_pages %}&nbsp;<a href="{{ base_path }}?page={{ num_pages }}&ls={{ ls }}">Last</a>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

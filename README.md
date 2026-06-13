@@ -13,7 +13,7 @@ from there.
 1.Just download the bilingual_manga_django.torrent and extract for easy usage.
 
 ## Or  Setup-2 for this repo
-1. Extract the json.zip and put the contents in json folder,download cdn.torrent and extract the zip,cut every folder inside cdn folder like ocr,manga_cover,wp-content to the main-repo folder.   Download the manga you want form individual manga torrents or all the manga from the torrent files,the tar files must be directly inside tar_ipfs folder in main-repo folder.Please seed.
+1. Extract the json.zip and put the contents(.json files) in json folder,download cdn.torrent and extract the zip,cut every folder inside cdn folder like ocr,manga_cover,wp-content to the main-repo folder.   Download the manga you want form individual manga torrents or all the manga from the torrent files,the tar files must be directly inside tar_ipfs folder in main-repo folder.Please seed.
 
 2. Install and run(Type these commands in commandline):
 

@@ -284,16 +284,21 @@
     }
   }
 
+  // Each language advances by 2 pages only if ITS OWN 2x box is checked,
+  // independent of the other language's 2x setting.
+  function stepFor(side){
+    return (side === 'jp' ? S.checkjp : S.checken) ? 2 : 1;
+  }
+
   function incdec(forward){
-    const step = isSpread() ? 2 : 1;
     const active = curSide();
     const dormant = active === 'jp' ? 'en' : 'jp';
     const activePaused = active === 'jp' ? S.pausejp : S.pauseen;
     const dormantPaused = dormant === 'jp' ? S.pausejp : S.pauseen;
 
     // Active language always advances (and may change its own chapter), unless
-    // paused.
-    if (!activePaused) stepSide(active, forward, step, true);
+    // paused. It steps by its own 2x setting.
+    if (!activePaused) stepSide(active, forward, stepFor(active), true);
 
     if (S.auto){
       // Auto-match ON: the dormant language is positioned to match the active
@@ -302,9 +307,9 @@
       // last page of a chapter.
       imgMatcher();
     } else if (!dormantPaused){
-      // Auto-match OFF: the dormant language advances on its own, stopping at
-      // its chapter boundary unless chapter-drag is on.
-      stepSide(dormant, forward, step, S.check);
+      // Auto-match OFF: the dormant language advances on its own (by its own 2x
+      // setting), stopping at its chapter boundary unless chapter-drag is on.
+      stepSide(dormant, forward, stepFor(dormant), S.check);
     }
     render(); syncURL();
   }
